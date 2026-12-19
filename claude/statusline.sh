@@ -23,7 +23,9 @@ newest() {
   local match newest= t best=0
   for match in $1; do
     [ -f "$match" ] || continue
-    t=$(stat -f %m "$match" 2>/dev/null || stat -c %Y "$match" 2>/dev/null || echo 0)
+    # GNU stat first: on Linux `stat -f` means filesystem status and succeeds with junk;
+    # BSD/macOS stat rejects -c, so it falls through to -f %m.
+    t=$(stat -c %Y "$match" 2>/dev/null || stat -f %m "$match" 2>/dev/null || echo 0)
     [ "$t" -ge "$best" ] && best=$t && newest=$match
   done
   printf '%s' "$newest"
