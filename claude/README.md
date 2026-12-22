@@ -1,9 +1,13 @@
 # Claude Code status line
 
 Shows the session name, the caveman/ponytail mode badges (when those plugins are
-installed), a context-usage bar that goes green to red by 60%, and a weekly-limit
-bar: gray blocks for usage, red where usage runs ahead of the week, and a blue track
-for time elapsed since the last reset.
+installed), a context bar, and a weekly-limit bar.
+
+- Context: fill and percentage are relative to the auto-compact window, followed by
+  tokens used / window size (the size shows from 20%). Color tracks tokens against the
+  model's max context length, green to red by 60%.
+- Weekly limit: gray blocks for usage, red where usage runs ahead of the week, and a
+  blue track for time elapsed since the last reset.
 
 Needs `bash` and `jq`. The context bar uses 24-bit color.
 

@@ -52,14 +52,36 @@ bar() {
 
 # Context usage, right of the badges. used_percentage is null before the first API
 # call and again after /compact, so render nothing rather than a misleading 0%.
-ctx=$(printf '%s' "$input" | jq -r '.context_window.used_percentage // empty | floor' 2>/dev/null)
+#
+# used_percentage is relative to the auto-compact window, which differs per model and is not
+# in the input, so it is derived from tokens / percentage. Below 20% the whole-number
+# percentage is too coarse for that, so only the token count is shown.
+ctx=$(printf '%s' "$input" | jq -r '
+  def human: if . >= 1000000 then "\(. / 100000 | round / 10)M" else "\(. / 1000 | round)k" end;
+  (.context_window // {}) as $c
+  | ($c.used_percentage // empty | floor) as $pct
+  | ($c.total_input_tokens // 0) as $tokens
+  | ($c.context_window_size // 0) as $max
+  | (if $max > 0 and $tokens > 0 then $tokens * 100 / $max | floor else $pct end) as $of_max
+  | (if $pct >= 20 and $tokens > 0 then
+       ($tokens * 100 / $pct) as $w
+       | (if $w >= 500000 then 100000 else 50000 end) as $step
+       | ($w / $step | round * $step)
+       | if $max > 0 and . > $max then $max else . end
+       | "/" + human
+     else "" end) as $window
+  | "\($pct) \($of_max) " + (if $tokens > 0 then ($tokens | human) + $window else "" end)
+  ' 2>/dev/null)
 
-# Whole bar shifts green -> yellow -> red as usage climbs, fully red from 60%.
+# Color tracks tokens against the model's max context length, not the auto-compact window:
+# green -> yellow -> red, fully red from 60%.
 if [ -n "$ctx" ]; then
-  t=$(( ctx > 60 ? 60 : ctx ))
+  read -r pct of_max tokens <<<"$ctx"
+  t=$(( of_max > 60 ? 60 : of_max ))
   r=$(( t * 510 / 60 )); [ "$r" -gt 255 ] && r=255
   g=$(( (60 - t) * 510 / 60 )); [ "$g" -gt 255 ] && g=255
-  bar ctx "$ctx" "38;2;$r;$g;0"
+  bar ctx "$pct" "38;2;$r;$g;0"
+  [ -n "$tokens" ] && printf ' \033[38;5;245m%s\033[0m' "$tokens"
 fi
 
 # Weekly limit vs. how far through its 7-day window we are. Gray blocks: usage within the
