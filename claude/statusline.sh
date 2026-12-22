@@ -62,7 +62,8 @@ if [ -n "$ctx" ]; then
   bar ctx "$ctx" "38;2;$r;$g;0"
 fi
 
-# Weekly limit vs. how far through its 7-day window we are; red when usage runs ahead of time.
+# Weekly limit vs. how far through its 7-day window we are. Gray blocks: usage within the
+# time elapsed; red blocks: usage ahead of time; blue track: time elapsed, not yet used.
 # rate_limits only exists on subscription plans, after the session's first API response.
 week=$(printf '%s' "$input" | jq -r '
   (.rate_limits.seven_day // {}) as $w
@@ -74,7 +75,19 @@ week=$(printf '%s' "$input" | jq -r '
 
 if [ -n "$week" ]; then
   read -r used elapsed <<<"$week"
-  color="38;5;245"
-  [ "$used" -gt "$elapsed" ] && color="38;5;203"
-  bar 7d "$used" "$color"
+  u=$(( (used + 5) / 10 )); [ "$u" -gt 10 ] && u=10
+  e=$(( (elapsed + 5) / 10 ))
+  color=245
+  [ "$used" -gt "$elapsed" ] && color=203
+  wbar=""
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if [ "$i" -le "$u" ]; then
+      if [ "$i" -le "$e" ]; then wbar+="\033[38;5;245m█"; else wbar+="\033[38;5;203m█"; fi
+    elif [ "$i" -le "$e" ]; then
+      wbar+="\033[38;5;75m░"
+    else
+      wbar+="\033[38;5;240m░"
+    fi
+  done
+  printf " \033[38;5;%sm7d ${wbar} \033[38;5;%sm%s%%\033[0m" "$color" "$color" "$used"
 fi

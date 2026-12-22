@@ -2,7 +2,8 @@
 
 Shows the session name, the caveman/ponytail mode badges (when those plugins are
 installed), a context-usage bar that goes green to red by 60%, and a weekly-limit
-bar that turns red when usage runs ahead of the week.
+bar: gray blocks for usage, red where usage runs ahead of the week, and a blue track
+for time elapsed since the last reset.
 
 Needs `bash` and `jq`. The context bar uses 24-bit color.
 
